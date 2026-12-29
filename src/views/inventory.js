@@ -146,7 +146,13 @@ export function render() {
   // Apply all filters
   rows = rows.filter(r => state.activeStatuses.has(r.status) && state.activeCats.has(r.cat));
   if (state.activeSubcats.size < state.ALL_SUBCAT_LIST.size) rows = rows.filter(r => state.activeSubcats.has(r.subcat));
-  if (search)   rows = rows.filter(r => r.id.toLowerCase().includes(search) || r.desc.toLowerCase().includes(search));
+  if (search) {
+    const terms = search.split(/\s+/).filter(Boolean);
+    rows = rows.filter(r => {
+      const hay = (r.id + ' ' + r.desc).toLowerCase();
+      return terms.every(t => hay.includes(t));
+    });
+  }
   if (maxMo < 12) rows = rows.filter(r => r.months <= maxMo);
   if (minDem > 0) rows = rows.filter(r => r.eff_dem >= minDem);
   if (state.toggles.reorder)   rows = rows.filter(r => getReorderQty(r) > 0);

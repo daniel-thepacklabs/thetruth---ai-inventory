@@ -53,7 +53,13 @@ export function renderAlerts() {
 
   if (state.alertActiveCats.size)    items = items.filter(r => state.alertActiveCats.has(r.cat));
   if (state.alertActiveSubcats.size) items = items.filter(r => state.alertActiveSubcats.has(r.subcat));
-  if (search) items = items.filter(r => r.id.toLowerCase().includes(search) || r.desc.toLowerCase().includes(search));
+  if (search) {
+    const terms = search.split(/\s+/).filter(Boolean);
+    items = items.filter(r => {
+      const hay = (r.id + ' ' + r.desc).toLowerCase();
+      return terms.every(t => hay.includes(t));
+    });
+  }
 
   const spikes = [], drops = [];
   items.forEach(item => {

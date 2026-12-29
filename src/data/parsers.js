@@ -68,9 +68,9 @@ export function catSubcat(pid) {
   if (p.startsWith('PDD-')) return ['WIP','PDD'];
   if (p.startsWith('PIL-')) return ['WIP','PIL'];
   if (p.startsWith('PJH-')) return ['WIP','PJH'];
-  if (p.startsWith('VIC-')) return ['WIP','VIC'];
-  if (p.startsWith('VLRSB-')) return ['WIP','VLRSB'];
-  if (p.startsWith('VLR-')) return ['WIP','VLR'];
+  if (p.startsWith('VIC-') || p.startsWith('VIK-') || p.startsWith('S-VIK')) return ['WIP','Imperial Live Resin'];
+  if (p.startsWith('VLRSB-') || p.startsWith('S-VLRSB')) return ['WIP','VLR'];
+  if (p.startsWith('VLR-') || p.startsWith('S-VLR-')) return ['WIP','VLR'];
   if (p.startsWith('FMX-')) return ['Raw Material','FMX'];
   if (p.startsWith('Flower - ')) return ['Raw Material','Flower'];
   if (p.startsWith('Glue - ')) return ['WIP','Glue'];
@@ -96,8 +96,8 @@ export function catSubcat(pid) {
   if (p.startsWith('INF-')) return ['WIP','INF'];
   if (p.startsWith('OMX-')) return ['WIP','OMX'];
   if (p.startsWith('RGM-')) return ['WIP','RGM'];
-  if (p.startsWith('S-TNT') || p.startsWith('TNT')) return ['WIP','TNT'];
-  if (p.startsWith('VIT-')) return ['WIP','VIT'];
+  if (p.startsWith('S-TNT') || p.startsWith('TNT')) return ['WIP','Imperial Live Resin'];
+  if (p.startsWith('VIT-')) return ['WIP','Imperial Live Resin'];
   if (p.startsWith('PIB-')) return ['Marketing','PIB'];
   return ['Misc','Other'];
 }
@@ -213,14 +213,9 @@ export function getSalesProductType(pid, desc) {
     if (d.includes('total thc') || ['PIL-PBB','PIL-OC','PIL-LCH','PIL-BD','PIL-AF','PIL-AC'].some(x => pu.startsWith(x))) return ['Prerolls','Imperial Loaded THCP'];
     return ['Prerolls','Imperial Loaded THCA'];
   }
-  if (pu.startsWith('VLRSB')) return ['Vapes','Lil Ripper Liquid Diamonds'];
-  if (pu.startsWith('VLR')) {
-    if (['VLR-BD','VLR-MW','VLR-SC'].some(x => pu.startsWith(x))) return ['Vapes','Lil Ripper HHC'];
-    if (['VLR-CL','VLR-WG','VLR-LAC'].some(x => pu.startsWith(x))) return ['Vapes','Lil Ripper D8'];
-    return ['Vapes','Lil Ripper THCP'];
-  }
-  if (pu.startsWith('VIT')) return ['Vapes','Imperial Live Resin'];
-  if (pu.startsWith('VIC')) return ['Vapes','Imperial 1G Cartridge'];
+  if (pu.startsWith('VLRSB') || pu.startsWith('S-VLRSB')) return ['Vapes','Lil Ripper'];
+  if (pu.startsWith('VLR') || pu.startsWith('S-VLR')) return ['Vapes','Lil Ripper'];
+  if (pu.startsWith('VIT') || pu.startsWith('TNT') || pu.startsWith('S-TNT') || pu.startsWith('VIC') || pu.startsWith('VIK') || pu.startsWith('S-VIK')) return ['Vapes','Imperial Live Resin'];
   if (pu.startsWith('VIP')) return ['Vapes','Imperial Pod'];
   if (pu.startsWith('FLD') || p.startsWith('Filled') || p.startsWith('Infused') || p.startsWith('Oil Mixture') || p.startsWith('Mixture') || p.startsWith('Infusion')) return ['Vapes','WIP / Filled'];
   if (pu.startsWith('EMAL')) return ['Edibles','Mix-a-Lot Powder'];

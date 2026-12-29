@@ -476,6 +476,43 @@ function wosLabel(wos) {
   return wos.toFixed(1);
 }
 
+let fgSortCol = 'sku';
+let fgSortDir = 1; // 1 = asc, -1 = desc
+
+window.__fgSort = function(col) {
+  if (fgSortCol === col) fgSortDir *= -1;
+  else { fgSortCol = col; fgSortDir = col === 'sku' || col === 'desc' ? 1 : -1; }
+  renderFinishedGoodsView();
+};
+
+function fgSortItems(items) {
+  return [...items].sort((a, b) => {
+    let av, bv;
+    switch (fgSortCol) {
+      case 'sku': av = a.sku; bv = b.sku; return fgSortDir * av.localeCompare(bv);
+      case 'desc': av = a.desc; bv = b.desc; return fgSortDir * av.localeCompare(bv);
+      case 'single30': av = a.singleS30; bv = b.singleS30; break;
+      case 'pack30': av = a.packS30; bv = b.packS30; break;
+      case 'combined': av = a.monthlyRate; bv = b.monthlyRate; break;
+      case 'fgqoh': av = a.singleQoh + a.packQoh * a.packQty; bv = b.singleQoh + b.packQoh * b.packQty; break;
+      case 'fgwos': {
+        const aw = a.monthlyRate / 4.333; const bw = b.monthlyRate / 4.333;
+        av = aw > 0 ? (a.singleQoh + a.packQoh * a.packQty) / aw : 9999;
+        bv = bw > 0 ? (b.singleQoh + b.packQoh * b.packQty) / bw : 9999;
+        break;
+      }
+      case 'bottleneck': {
+        const am = a.materials.filter(m => m.monthlyNeed > 0).sort((x, y) => x.mos - y.mos)[0];
+        const bm = b.materials.filter(m => m.monthlyNeed > 0).sort((x, y) => x.mos - y.mos)[0];
+        av = am ? am.mos : 9999; bv = bm ? bm.mos : 9999;
+        break;
+      }
+      default: av = a.sku; bv = b.sku; return fgSortDir * av.localeCompare(bv);
+    }
+    return fgSortDir * (av - bv);
+  });
+}
+
 export function renderFinishedGoodsView() {
   const el = document.getElementById('finishedgoods-view');
   if (!el) return;
@@ -494,8 +531,8 @@ export function renderFinishedGoodsView() {
     groups[d.productType].push(d);
   });
 
-  // Sort each group by SKU
-  Object.values(groups).forEach(arr => arr.sort((a, b) => a.sku.localeCompare(b.sku)));
+  // Sort each group
+  Object.values(groups).forEach(arr => { const sorted = fgSortItems(arr); arr.length = 0; arr.push(...sorted); });
 
   // Summary stats
   const totalSkus = data.length;
@@ -546,14 +583,11 @@ export function renderFinishedGoodsView() {
           <table style="width:100%;border-collapse:collapse;font-size:11px">
             <thead>
               <tr style="background:var(--bg3)">
-                <th style="text-align:left;padding:6px 8px;color:var(--text3);font-weight:500;font-size:9px;text-transform:uppercase;letter-spacing:.04em;white-space:nowrap">SKU</th>
-                <th style="text-align:left;padding:6px 8px;color:var(--text3);font-weight:500;font-size:9px;text-transform:uppercase;letter-spacing:.04em">Description</th>
-                <th style="text-align:right;padding:6px 8px;color:var(--text3);font-weight:500;font-size:9px;text-transform:uppercase;letter-spacing:.04em;white-space:nowrap">Single 30d</th>
-                <th style="text-align:right;padding:6px 8px;color:var(--text3);font-weight:500;font-size:9px;text-transform:uppercase;letter-spacing:.04em;white-space:nowrap">Pack 30d</th>
-                <th style="text-align:right;padding:6px 8px;color:var(--text3);font-weight:500;font-size:9px;text-transform:uppercase;letter-spacing:.04em;white-space:nowrap">Combined /mo</th>
-                <th style="text-align:right;padding:6px 8px;color:var(--text3);font-weight:500;font-size:9px;text-transform:uppercase;letter-spacing:.04em;white-space:nowrap">FG QOH</th>
-                <th style="text-align:right;padding:6px 8px;color:var(--text3);font-weight:500;font-size:9px;text-transform:uppercase;letter-spacing:.04em;white-space:nowrap">FG WOS</th>
-                <th style="text-align:center;padding:6px 8px;color:var(--text3);font-weight:500;font-size:9px;text-transform:uppercase;letter-spacing:.04em"></th>
+                ${[['sku','SKU','left'],['desc','Description','left'],['single30','Single 30d','right'],['pack30','Pack 30d','right'],['combined','Combined /mo','right'],['fgqoh','FG QOH','right'],['fgwos','FG WOS','right'],['bottleneck','','center']].map(([col,label,align]) => {
+                  const arrow = fgSortCol === col ? (fgSortDir === 1 ? ' ▲' : ' ▼') : '';
+                  const active = fgSortCol === col ? 'color:var(--accent);' : '';
+                  return label ? `<th onclick="window.__fgSort('${col}')" style="text-align:${align};padding:6px 8px;${active}font-weight:500;font-size:9px;text-transform:uppercase;letter-spacing:.04em;white-space:nowrap;cursor:pointer;user-select:none">${label}${arrow}</th>` : `<th style="text-align:center;padding:6px 8px;font-size:9px"></th>`;
+                }).join('')}
               </tr>
             </thead>
             <tbody>

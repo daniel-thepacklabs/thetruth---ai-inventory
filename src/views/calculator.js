@@ -889,7 +889,6 @@ function renderFormulationEditor(catKey, prodIdx, varIdx) {
     return;
   }
 
-  // Remove any other open editor
   document.querySelectorAll('.formula-editor').forEach(e => e.remove());
 
   const card = document.getElementById(`card-${catKey}-${prodIdx}-${varIdx}`);
@@ -900,7 +899,115 @@ function renderFormulationEditor(catKey, prodIdx, varIdx) {
   editor.className = 'formula-editor';
   editor.style.cssText = 'background:var(--bg1);border:1px solid var(--border2);border-radius:var(--r);padding:.75rem;margin-top:.5rem';
 
-  let html = `<div style="font-size:11px;font-weight:600;color:var(--text);margin-bottom:.5rem">Edit Formulation: ${prod.name} ${v.variant}</div>
+  const isPreroll = catKey === 'prerolls';
+  const unitLabel = isPreroll ? 'Joint' : 'Unit';
+  const gramsPerUnit = isPreroll ? (v.gramsPerJoint || 1) : (v.gramsPerUnit || 1);
+  const totalWtPerUnit = v.ingredients.reduce((s, i) => s + i.wt, 0);
+
+  const rows = [];
+  let expandedRows = [];
+
+  v.ingredients.forEach(ing => {
+    const pct = totalWtPerUnit > 0 ? (ing.wt / totalWtPerUnit * 100) : 0;
+    const fm = FLOWER_MIXTURES.find(f => f.label === ing.name);
+    rows.push({ name: ing.name, wt: ing.wt, uom: ing.uom, pct, isMixture: !!fm });
+
+    if (fm) {
+      fm.ingredients.forEach(sub => {
+        const subWt = ing.wt * sub.wt;
+        const subPct = totalWtPerUnit > 0 ? (subWt / totalWtPerUnit * 100) : 0;
+        expandedRows.push({ name: sub.name, wt: subWt, uom: sub.uom || 'g', pct: subPct, parent: ing.name, liquid: sub.liquid });
+      });
+    }
+  });
+
+  const catColor = FORMULATIONS[catKey].color;
+
+  let html = `<div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:.6rem">
+    <div style="font-size:12px;font-weight:600;color:var(--text)">
+      <span style="color:${catColor}">${prod.name} ${v.variant}</span>
+      <span style="font-size:10px;color:var(--text3);font-weight:400;margin-left:6px">${gramsPerUnit}g per ${unitLabel.toLowerCase()}</span>
+    </div>
+    <button onclick="window.__calcToggleFormulaEdit('${catKey}',${prodIdx},${varIdx})"
+      style="padding:2px 8px;background:var(--bg3);border:1px solid var(--border2);border-radius:3px;color:var(--text3);font-size:10px;cursor:pointer">✎ Edit</button>
+  </div>`;
+
+  html += `<table style="width:100%;border-collapse:collapse;font-size:11px">
+    <thead><tr style="background:var(--bg3)">
+      <th style="padding:4px 8px;text-align:left;color:var(--text3);font-weight:500">Ingredient</th>
+      <th style="padding:4px 8px;text-align:right;color:var(--text3);font-weight:500">Per ${unitLabel}</th>
+      <th style="padding:4px 8px;text-align:right;color:var(--text3);font-weight:500">%</th>
+      <th style="padding:4px 8px;text-align:left;color:var(--text3);font-weight:500;width:120px"></th>
+    </tr></thead><tbody>`;
+
+  rows.forEach(r => {
+    const barW = Math.max(2, r.pct);
+    const barColor = r.isMixture ? catColor : 'var(--accent)';
+    const mixtureTag = r.isMixture ? ` <span style="font-size:8px;color:var(--text4);background:var(--bg3);padding:0 3px;border-radius:2px">MIXTURE ▾</span>` : '';
+    html += `<tr style="border-bottom:1px solid var(--border)">
+      <td style="padding:5px 8px;font-weight:500;color:var(--text)">${r.name}${mixtureTag}</td>
+      <td style="padding:5px 8px;text-align:right;font-family:var(--font-mono);color:var(--green)">${r.wt}${r.uom}</td>
+      <td style="padding:5px 8px;text-align:right;font-family:var(--font-mono);color:var(--text3)">${r.pct.toFixed(1)}%</td>
+      <td style="padding:5px 8px"><div style="background:var(--bg3);border-radius:2px;height:6px;overflow:hidden"><div style="width:${barW}%;height:100%;background:${barColor};border-radius:2px"></div></div></td>
+    </tr>`;
+
+    if (r.isMixture) {
+      const subs = expandedRows.filter(s => s.parent === r.name);
+      subs.forEach(s => {
+        const subBarW = Math.max(1, s.pct);
+        const typeTag = s.liquid ? ' <span style="font-size:8px;color:var(--blue)">liq</span>' : '';
+        html += `<tr style="border-bottom:0.5px solid var(--border);background:var(--bg2)">
+          <td style="padding:3px 8px 3px 24px;color:var(--text2);font-size:10px">↳ ${s.name}${typeTag}</td>
+          <td style="padding:3px 8px;text-align:right;font-family:var(--font-mono);color:var(--text3);font-size:10px">${s.wt.toFixed(4)}${s.uom}</td>
+          <td style="padding:3px 8px;text-align:right;font-family:var(--font-mono);color:var(--text4);font-size:10px">${s.pct.toFixed(1)}%</td>
+          <td style="padding:3px 8px"><div style="background:var(--bg3);border-radius:2px;height:4px;overflow:hidden"><div style="width:${subBarW}%;height:100%;background:var(--text4);border-radius:2px"></div></div></td>
+        </tr>`;
+      });
+    }
+  });
+
+  html += `<tr style="background:var(--bg3)">
+    <td style="padding:5px 8px;font-weight:600;color:var(--text);font-size:10px">TOTAL</td>
+    <td style="padding:5px 8px;text-align:right;font-family:var(--font-mono);color:${catColor};font-weight:600">${totalWtPerUnit.toFixed(3)}g</td>
+    <td style="padding:5px 8px;text-align:right;font-family:var(--font-mono);color:var(--text3);font-weight:600">100%</td>
+    <td></td>
+  </tr>`;
+  html += '</tbody></table>';
+
+  if (isPreroll) {
+    const singleJoints = v.jointsPerSingle || 1;
+    const packJoints = v.jointsPerPack || 10;
+    html += `<div style="margin-top:.5rem;padding:.4rem .5rem;background:var(--bg3);border-radius:4px;font-size:10px;color:var(--text3);display:flex;gap:1.5rem">
+      <span>Single = ${singleJoints} joints × ${gramsPerUnit}g = <b style="color:var(--text)">${(singleJoints * gramsPerUnit).toFixed(1)}g</b></span>
+      <span>${v.packName || 'Pack'} = ${packJoints} joints × ${gramsPerUnit}g = <b style="color:var(--text)">${(packJoints * gramsPerUnit).toFixed(1)}g</b></span>
+    </div>`;
+  }
+
+  editor.innerHTML = html;
+  card.appendChild(editor);
+  editingFormulation = editorId;
+}
+
+function renderFormulaEditMode(catKey, prodIdx, varIdx) {
+  const v = FORMULATIONS[catKey].products[prodIdx].variants[varIdx];
+  const prod = FORMULATIONS[catKey].products[prodIdx];
+  const editorId = `formula-editor-${catKey}-${prodIdx}-${varIdx}`;
+
+  document.querySelectorAll('.formula-editor').forEach(e => e.remove());
+
+  const card = document.getElementById(`card-${catKey}-${prodIdx}-${varIdx}`);
+  if (!card) return;
+
+  const editor = document.createElement('div');
+  editor.id = editorId;
+  editor.className = 'formula-editor';
+  editor.style.cssText = 'background:var(--bg1);border:1px solid var(--border2);border-radius:var(--r);padding:.75rem;margin-top:.5rem';
+
+  let html = `<div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:.5rem">
+    <div style="font-size:11px;font-weight:600;color:var(--text)">Edit Formulation: ${prod.name} ${v.variant}</div>
+    <button onclick="window.__calcEditFormula('${catKey}',${prodIdx},${varIdx});window.__calcEditFormula('${catKey}',${prodIdx},${varIdx})"
+      style="padding:2px 8px;background:var(--bg3);border:1px solid var(--border2);border-radius:3px;color:var(--text3);font-size:10px;cursor:pointer">← Back</button>
+  </div>
     <div style="display:grid;grid-template-columns:1fr 50px 80px;gap:4px;font-size:11px">
       <div style="color:var(--text3);font-weight:500">Ingredient</div>
       <div style="color:var(--text3);font-weight:500">UOM</div>
@@ -1125,6 +1232,7 @@ export function renderCalculatorView() {
     recalculate();
   };
   window.__calcEditFormula = renderFormulationEditor;
+  window.__calcToggleFormulaEdit = renderFormulaEditMode;
   window.__calcUpdateFormula = (catKey, pi, vi, ii, val) => {
     FORMULATIONS[catKey].products[pi].variants[vi].ingredients[ii].wt = parseFloat(val) || 0;
     recalculate();
